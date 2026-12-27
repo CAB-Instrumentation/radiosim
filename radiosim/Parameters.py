@@ -44,7 +44,7 @@ from .InstrumentPartResponse    import InstrumentPartResponse, DEFAULT_DUST_EMI,
 RADIOSIM_RELATIVE_DATA_DIR = '../data'
 RADIOSIM_USE_HSIM_EMIS     = False
 
-HARMONI_FINEST_SPAXEL_SIZE = 4       # mas
+HARMONI_FINEST_SPAXEL_SIZE = 4       # mas. Pre-rescope scale: the f/# below refer to it
 HARMONI_PIXEL_SIZE         = 15e-6   # m
 HARMONI_INST_FNUM          = 17.37
 HARMONI_TEL_FNUM           = 17.75
@@ -528,11 +528,11 @@ class Parameters():
     def get_grating_names(self):
         return list(self.gratings.keys())
     
-    def register_scale(self, scale, spaxel_x, spaxel_y):
+    def register_scale(self, scale, spaxel_x, spaxel_y, aomodes):
         if type(scale) is not tuple or len(scale) != 2:
             raise RuntimeError(fr'Scales must be defined as 2-tuples')
         
-        self.scales[scale] = (spaxel_x, spaxel_y)
+        self.scales[scale] = (spaxel_x, spaxel_y, aomodes)
 
     def get_sky_transmission(self):
         return self.sky
@@ -542,11 +542,12 @@ class Parameters():
             return None
         return self.scales[scale]
     
-    def get_scales(self):
-        return self.scales.keys()
+    def get_scales(self, aomode = None):
+        """Scales available in an AO mode, or all of them"""
+        return [s for s in self.scales if aomode is None or aomode in self.scales[s][2]]
 
     def get_ao_mode_names(self):
-        return ['NOAO', 'SCAO']
+        return ['MCAO', 'SCAO', 'HCAO']
     
     def make_response(self, config: dict):
         grating = config['grating']
@@ -564,7 +565,7 @@ class Parameters():
         response.set_label('Instrument response')
         ao       = ao.upper()
         grating  = grating.upper()
-        aomodes  = ['SCAO', 'NOAO']
+        aomodes  = self.get_ao_mode_names()
 
         gr_obj = self.get_grating(grating)
         if gr_obj is None:
@@ -591,8 +592,11 @@ class Parameters():
 
         response.push_back(self.get_part('MORFEO common path'), fD_ins)
 
-        # Put SCAO dichroic
-        if ao == 'SCAO':
+        # MCAO has no dichroic in the science beam. SCAO and HCAO do.
+        # TODO: HCAO has its own dichroic and the High Contrast Module (relay,
+        # apodizer and ADC). Their transmission is not available, so the signal
+        # in HCAO is overestimated.
+        if ao in ('SCAO', 'HCAO'):
             response.push_back(self.get_part('SCAO dichroic'), fD_ins)
         
         if RADIOSIM_USE_HSIM_EMIS:
@@ -706,26 +710,26 @@ class Parameters():
         # Register available gratings
         #self.register_grating("VIS", "VIS", "VIS", 3100, 0.462e-6, 0.812e-6)
         
-        self.register_grating("LR1", "IZJ", "LR1", 3355, 0.811e-6, 1.369e-6)
-        self.register_grating("LR2", "HK",  "LR2", 3355, 1.450e-6, 2.450e-6)
+        # Rescoped gratings: HRM-00016 rev. 6, Table 3-2
+        # NOTE: the curves of LR1 (filter and equalizer) start at 0.80 - 0.825 µm.
+        #       Below that, the signal in LR1 is zero because of the missing data.
+        self.register_grating("LR1", "IZJ", "LR1", 2750, 0.750e-6, 1.350e-6)
+        self.register_grating("LR2", "HK",  "LR2", 3000, 1.450e-6, 2.400e-6)
         
-        self.register_grating("MR1", "IZ",  "MR1", 7104, 0.830e-6, 1.050e-6)
-        self.register_grating("MR2", "J",   "MR2", 7104, 1.046e-6, 1.324e-6)
-        self.register_grating("MR3", "H" ,  "MR3", 7104, 1.435e-6, 1.815e-6)
-        self.register_grating("MR4", "K" ,  "MR4", 7104, 1.951e-6, 2.469e-6)
+        self.register_grating("MR1", "IZ",  "MR1", 7000, 0.830e-6, 1.050e-6)
+        self.register_grating("MR2", "J",   "MR2", 7000, 1.050e-6, 1.320e-6)
+        self.register_grating("MR3", "H" ,  "MR3", 7000, 1.450e-6, 1.800e-6)
+        self.register_grating("MR4", "K" ,  "MR4", 7000, 1.970e-6, 2.400e-6)
         
         #self.register_grating("HR1", "Z",         "HR1", 17385, 0.827e-6, 0.903e-6)
         #self.register_grating("HR2", "H (high)",  "HR2", 17385, 1.538e-6, 1.678e-6)
         #self.register_grating("HR3", "K (short)", "HR3", 17385, 2.017e-6, 2.201e-6)
         #self.register_grating("HR4", "K (long)",  "HR4", 17385, 2.199e-6, 2.399e-6)
 
-        # Register scales
-        self.register_scale((4, 4), HARMONI_FINEST_SPAXEL_SIZE, HARMONI_FINEST_SPAXEL_SIZE)
-        self.register_scale((6, 6),    6,  6)
-        self.register_scale((10, 10), 10, 10)
-        self.register_scale((20, 20), 20, 20)
-        self.register_scale((25, 25), 25, 25)
-        self.register_scale((60, 30), 60, 30)
+        # Register scales: HRM-00016 rev. 6, Table 3-1
+        self.register_scale((25, 25),   25,  25,  ['MCAO', 'SCAO'])
+        self.register_scale((6, 6),     6,   6,   ['MCAO', 'SCAO'])
+        self.register_scale((3.9, 3.9), 3.9, 3.9, ['HCAO'])
 
         self.register_transmissions()
         

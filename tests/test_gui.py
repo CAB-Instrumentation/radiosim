@@ -48,6 +48,30 @@ class TestGui(unittest.TestCase):
             self.assertEqual(tuple(ui.config.scale), (25, 25))
             rate = ui.detsim.electronRatePerPixel(wl = np.linspace(1.5e-6, 1.7e-6, 10))
             self.assertGreater(rate.min(), 0)
+
+            # The scales follow the AO mode
+            def scales():
+                combo = ui.window.scaleCombo
+                return combo.currentText(), [combo.itemText(i) for i in range(combo.count())]
+
+            def choose(aomode):
+                combo = ui.window.aoModeCombo
+                combo.setCurrentIndex(combo.findText(aomode))
+                combo.activated.emit(combo.currentIndex())
+
+            ui.window.set_scale((6, 6))
+            choose('SCAO')
+            self.assertEqual(scales(), ('6x6', ['25x25', '6x6']))
+            choose('HCAO')
+            self.assertEqual(scales(), ('3.9x3.9', ['3.9x3.9']))
+
+            # A configuration in HCAO can be set again
+            config = ui.window.get_config()
+            config.scale = tuple(config.scale)
+            choose('MCAO')
+            ui.set_config(config)
+            ui.on_plot_spectrum()
+            self.assertEqual((ui.config.aomode, tuple(ui.config.scale)), ('HCAO', (3.9, 3.9)))
             ui.window.hide()
 
         self.assertEqual(errors, [])

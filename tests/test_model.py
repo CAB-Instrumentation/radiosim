@@ -7,7 +7,7 @@ import numpy as np
 from radiosim import TExpSimulator
 
 from .headless import FCU_LAMP, SKY_LAMP, HeadlessSim, make_config, make_params
-from .reference import AO_MODES, GRATINGS, PATH_LAMPS, SCALES
+from .reference import GRATINGS, PATH_LAMPS, SCALES
 
 
 class TestModel(unittest.TestCase):
@@ -18,15 +18,21 @@ class TestModel(unittest.TestCase):
     def rate(self, *args, **kwargs):
         return HeadlessSim(self.params).run(make_config(self.params, *args, **kwargs))[1]
 
-    def test_gratings_are_the_expected_ones(self):
+    def test_configurations_are_the_expected_ones(self):
         self.assertEqual(self.params.get_grating_names(), GRATINGS)
-        self.assertEqual(self.params.get_ao_mode_names(), AO_MODES)
+        self.assertEqual({m: self.params.get_scales(m) for m in self.params.get_ao_mode_names()}, SCALES)
+
+    def test_scale_must_exist_in_the_ao_mode(self):
+        for aomode, scale in ('MCAO', (3.9, 3.9)), ('HCAO', (25, 25)), ('SCAO', (4, 4)):
+            with self.subTest(aomode = aomode, scale = scale):
+                with self.assertRaisesRegex(Exception, 'not available'):
+                    self.rate('HES100W', 'MR3', aomode, scale)
 
     def test_all_configurations_give_a_signal(self):
         for lamp in PATH_LAMPS:
             for grating in self.params.get_grating_names():
                 for aomode in self.params.get_ao_mode_names():
-                    for scale in self.params.get_scales():
+                    for scale in self.params.get_scales(aomode):
                         with self.subTest(lamp = lamp, grating = grating, aomode = aomode, scale = scale):
                             rate = self.rate(lamp, grating, aomode, scale)
                             self.assertTrue(np.isfinite(rate).all())
@@ -46,7 +52,7 @@ class TestModel(unittest.TestCase):
         for grating in GRATINGS:
             with self.subTest(grating = grating):
                 self.assertLess(self.rate('HES100W', grating, 'SCAO').sum(),
-                                self.rate('HES100W', grating, 'NOAO').sum())
+                                self.rate('HES100W', grating, 'MCAO').sum())
 
     def test_signal_follows_spaxel_area(self):
         # Not exact: the solid angle uses the true angle, not the paraxial one
@@ -56,8 +62,8 @@ class TestModel(unittest.TestCase):
                 np.testing.assert_allclose(ratio, (25 / 6) ** 2, rtol = .05)
 
     def test_signal_is_linear_with_lamp_power(self):
-        # In LR1, where the thermal background is negligible
-        half, full = (self.rate('HES100W', 'LR1', power = p) for p in (50, 100))
+        # In MR2, where the thermal background is negligible
+        half, full = (self.rate('HES100W', 'MR2', power = p) for p in (50, 100))
         np.testing.assert_allclose(full, 2 * half, rtol = 1e-6)
 
     def test_counts_reach_saturation_at_the_predicted_time(self):
@@ -86,6 +92,15 @@ class TestModel(unittest.TestCase):
 
     # Known errors. When one is corrected its test passes, unittest reports an
     # "unexpected success" and the decorator has to be removed.
+
+    @unittest.expectedFailure
+    def test_curves_cover_the_band(self):
+        # LR1: no data below 0.80 µm (filter) and 0.825 µm (equalizer)
+        for grating in GRATINGS:
+            passband, equalizer, _, wl_min, wl_max, _ = self.params.get_grating(grating)
+            for curve in passband, equalizer:
+                self.assertGreater(curve.get_t_matrix(np.linspace(wl_min, wl_max, 1000)).min(), 0,
+                                   f'{grating}: {curve.get_label()}')
 
     @unittest.expectedFailure
     def test_dark_current_is_added(self):

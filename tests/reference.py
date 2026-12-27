@@ -26,8 +26,7 @@ SAMPLES = 21
 RTOL    = 1e-6
 
 GRATINGS = ['LR1', 'LR2', 'MR1', 'MR2', 'MR3', 'MR4']
-AO_MODES = ['NOAO', 'SCAO']
-SCALES   = [(25, 25), (6, 6)]
+SCALES   = {'MCAO': [(25, 25), (6, 6)], 'SCAO': [(25, 25), (6, 6)], 'HCAO': [(3.9, 3.9)]}
 
 # One source per optical path, in all the configurations
 PATH_LAMPS  = ['HES100W', FCU_LAMP, SKY_LAMP]
@@ -44,12 +43,12 @@ CURVES  = ['wl_um', 'e_s', 'transmission']
 def cases():
     for lamp in PATH_LAMPS:
         for grating in GRATINGS:
-            for aomode in AO_MODES:
-                for scale in SCALES:
+            for aomode in SCALES:
+                for scale in SCALES[aomode]:
                     yield lamp, grating, aomode, scale
     for lamp in OTHER_LAMPS:
         for grating in GRATINGS:
-            yield lamp, grating, AO_MODES[0], SCALES[0]
+            yield lamp, grating, 'MCAO', (25, 25)
 
 
 def run_case(params, lamp, grating, aomode, scale):

@@ -74,7 +74,7 @@ def make_params():
     return params
 
 
-def make_config(params, lamp, grating, aomode = 'NOAO', scale = (25, 25), power = None, **kwargs):
+def make_config(params, lamp, grating, aomode = 'MCAO', scale = (25, 25), power = None, **kwargs):
     """
     Noiseless electron rate per detector pixel with a single source on. The
     optical path follows from the role of the source. Extra arguments override
