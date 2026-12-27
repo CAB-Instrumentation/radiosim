@@ -139,7 +139,7 @@ class SimUiWindow(QtWidgets.QMainWindow):
         self.logScaleCheck.toggled.connect(self.on_log_scale_changed)
         self.toggleBypassButton.clicked.connect(self.on_open_stage_dialog)
         self.gratingCombo.activated.connect(self.on_state_widget_changed)
-        self.aoModeCombo.activated.connect(self.on_state_widget_changed)
+        self.aoModeCombo.activated.connect(self.on_ao_mode_changed)
         self.scaleCombo.activated.connect(self.on_state_widget_changed)
         
         self.action_Open.triggered.connect(self.on_open)
@@ -378,11 +378,7 @@ class SimUiWindow(QtWidgets.QMainWindow):
         self.aoModeCombo.clear()
         self.aoModeCombo.addItems(self.params.get_ao_mode_names())
 
-        # Add scales
-        self.scaleCombo.clear()
-        scales = self.params.get_scales()
-        for s in scales:
-            self.scaleCombo.addItem(fr'{s[0]}x{s[1]}', userData = list(s))
+        self.refresh_scales()
         self.refresh_spect_list()
         self.populate_spect_types()
         self.populate_custom_eqs()
@@ -398,6 +394,16 @@ class SimUiWindow(QtWidgets.QMainWindow):
 
 
         self.refresh_ui_state()
+
+    def refresh_scales(self):
+        # The scales depend on the AO mode. Keep the current one if possible.
+        current = self.scaleCombo.currentData()
+
+        self.scaleCombo.clear()
+        for s in self.params.get_scales(self.aoModeCombo.currentText()):
+            self.scaleCombo.addItem(fr'{s[0]}x{s[1]}', userData = list(s))
+
+        self.scaleCombo.setCurrentIndex(max(0, self.scaleCombo.findData(current)))
 
     def refresh_spect_list(self):
         self.spectYAxisCombo.clear()
@@ -510,9 +516,10 @@ class SimUiWindow(QtWidgets.QMainWindow):
         if ao_mode_name is not None:
             index = self.aoModeCombo.findText(ao_mode_name)
             if index == -1:
-                raise RuntimeError(fr'Failed to set AO mode: UI sync error')
+                raise Exception(fr'AO mode {ao_mode_name} does not exist. Is your configuration file up to date with the current software version?')
             
             self.aoModeCombo.setCurrentIndex(index)
+            self.refresh_scales()
 
     def set_scale(self, scale_tuple):
         if scale_tuple is None:
@@ -525,7 +532,7 @@ class SimUiWindow(QtWidgets.QMainWindow):
         if obj is not None:
             index = self.scaleCombo.findData(list(scale_tuple))
             if index == -1:
-                raise RuntimeError(fr'Failed to set scale: UI sync error')
+                raise Exception(fr'Scale {scale_tuple[0]}x{scale_tuple[1]} is not available in {self.aoModeCombo.currentText()}')
             
             self.scaleCombo.setCurrentIndex(index)
 
@@ -1112,6 +1119,10 @@ class SimUiWindow(QtWidgets.QMainWindow):
     def on_state_widget_changed(self):
         self.notify_changes()
         self.refresh_ui_state()
+
+    def on_ao_mode_changed(self):
+        self.refresh_scales()
+        self.on_state_widget_changed()
 
     def on_spect_type_changed(self):
         self.notify_changes()

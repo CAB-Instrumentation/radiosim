@@ -183,7 +183,7 @@ class SimulationConfig(SerializableConfig):
         self.telescope       = TelescopeConfig()
         self.detector        = DetectorConfig()
         self.cal_select      = True
-        self.cal_source      = "MICADO"
+        self.cal_source      = "HARMONI"
         self.is_radius       = 1e-1
         self.is_aperture     = .5e-1
         self.is_coating      = 'SPECTRALON'
@@ -193,8 +193,8 @@ class SimulationConfig(SerializableConfig):
         self.binning         = 1
         self.lambda_sampling = 2.2
         self.grating         = 'LR1'
-        self.aomode          = 'NOAO'
-        self.scale           = (4, 4)
+        self.aomode          = 'MCAO'
+        self.scale           = (25, 25)
         self.t_exp           = 10
         self.saturation      = 20000
 

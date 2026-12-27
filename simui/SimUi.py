@@ -233,6 +233,9 @@ class SimUI(QObject):
         resp_config = {}
         airmass = 1.1
 
+        if tuple(self.config.scale) not in self.params.get_scales(self.config.aomode):
+            raise Exception(fr'Scale {self.config.scale[0]}x{self.config.scale[1]} is not available in {self.config.aomode}')
+
         if not self.config.cal_select:
             angle   = self.config.telescope.zenith_distance
             toRad   = angle / 180. * np.pi

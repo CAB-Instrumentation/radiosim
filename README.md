@@ -37,6 +37,11 @@ RadioSim's GUI can be launched from the command line with:
 $ python3 qradiosim.py
 ```
 
+## Configurations
+Gratings, spaxel scales and AO modes follow the Instrument Overview HRM-00016 rev. 6 (Tables 3-1 and 3-2). Known limits:
+- LR1 has no filter data below 0.80 µm, nor equalizer data below 0.825 µm: the signal there is zero.
+- HCAO uses the SCAO dichroic and does not include the High Contrast Module, so its signal is overestimated.
+
 ## Tests
 From the root of the repository, with no extra dependencies:
 ```
