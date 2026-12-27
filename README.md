@@ -37,6 +37,17 @@ RadioSim's GUI can be launched from the command line with:
 $ python3 qradiosim.py
 ```
 
+## Tests
+From the root of the repository, with no extra dependencies:
+```
+$ python3 -m unittest                      # all the tests, a few seconds
+$ python3 -m tests.reference               # what changed in the results, case by case
+$ python3 -m tests.reference --update      # accept the current results as the new reference
+```
+The reference (`tests/reference/`) is a snapshot of the results, not a validation of them. Update it only when the change
+in the numbers is the intended one, and commit it with the change that causes it. The tests marked as `expectedFailure`
+document known errors.
+
 ## Pre-rescope version
 The `develop` branch follows HARMONI's design after the 2025 rescope (MORFEO common path, LR/MR gratings only).
 The previous instrument baseline (visible channel, NOAO/SCAO/LTAO, HR gratings, 4/10/20/60×30 mas scales and the
